@@ -1,3 +1,25 @@
+/* slog.h v1.0.0 - www.github.com/AineeJames/slog.h - MIT
+ *
+ * A simple single header logging library.
+ *
+ * Cheatsheet:
+ *    debug(fmt, ...);
+ *    info(fmt, ...);
+ *    warning(fmt, ...);
+ *    error(fmt, ...);
+ *    fatal(fmt, ...);   // If using the default handler, this will call
+ *                          exit(EXIT_FAILURE).
+ *
+ *    Slog_Handler *handler = slog_get_handler(); // Gets the current handler.
+ *    slog_set_handler(Slog_Handler *handler);    // Sets the logging handler.
+ *    slog_set_level(Slog_Level level);           // Sets the base logging
+ *                                                   level.
+ *
+ * Available handlers:
+ *    slog_default_handler // This is the default handler used by slog.h
+ *    slog_color_handler   // Same as [slog_default_handler] but colorful.
+ */
+
 #ifndef SLOG_H
 #define SLOG_H
 
@@ -53,6 +75,7 @@ typedef struct {
 typedef void(Slog_Handler)(Slog_Record *record);
 
 void slog_default_handler(Slog_Record *record);
+void slog_color_handler(Slog_Record *record);
 
 #define slog_set_handler(handler, ...)                                         \
   slog_set_handler_opt((handler), (Slog_Handler_Opt){__VA_ARGS__})
@@ -71,8 +94,6 @@ static Slog_Level __slog_level = SLOG_DEBUG;
 void slog_set_level(Slog_Level level) { __slog_level = level; }
 
 void slog_default_handler(Slog_Record *record) {
-  (void)record->ctx; // unused
-
   printf("%s:%d ", record->src.file, record->src.line);
 
   switch (record->level) {
@@ -98,6 +119,32 @@ void slog_default_handler(Slog_Record *record) {
 
   if (record->level == SLOG_FATAL)
     exit(EXIT_FAILURE);
+}
+
+void slog_color_handler(Slog_Record *record) {
+  printf("\x1b[2m%s:%d [\x1b[0m", record->src.file, record->src.line);
+
+  switch (record->level) {
+  case SLOG_DEBUG:
+    printf("\x1b[34mDEBUG\x1b[0m"); // Blue
+    break;
+  case SLOG_INFO:
+    printf("\x1b[32mINF0\x1b[0m"); // Green
+    break;
+  case SLOG_WARNING:
+    printf("\x1b[33mWARNING\x1b[0m"); // Yellow
+    break;
+  case SLOG_ERROR:
+    printf("\x1b[31mERROR\x1b[0m"); // Red
+    break;
+  case SLOG_FATAL:
+    printf("\x1b[35mFATAL\x1b[0m"); // Magenta
+    break;
+  }
+
+  printf("\x1b[2m]\x1b[0m ");
+  vprintf(record->fmt, record->args);
+  printf("\n");
 }
 
 void slog(const char *file, int line, Slog_Level level, const char *fmt, ...) {
@@ -134,3 +181,7 @@ Slog_Handler *slog_get_handler(void) { return __slog_handler; }
 #endif // SLOG_IMPLEMENTATION
 
 #endif // SLOG_H
+
+/* Revision history:
+ *    v1.0.0 - Initial release of slog.h
+ */

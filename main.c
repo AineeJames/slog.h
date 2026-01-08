@@ -1,4 +1,3 @@
-#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -7,43 +6,54 @@
 
 typedef struct {
   int error_count;
-  bool fatal;
+  bool exit;
 } Engine;
 
-static void engine_handler(Slog_Record *record) {
+void slog_engine_handler(Slog_Record *record) {
   Engine *engine = record->ctx;
 
-  if (record->level == SLOG_ERROR) {
+  printf("%s:%d [engine::", record->src.file, record->src.line);
+
+  switch (record->level) {
+  case SLOG_DEBUG:
+    printf("debug");
+    break;
+  case SLOG_INFO:
+    printf("info");
+    break;
+  case SLOG_WARNING:
+    printf("warn");
+    break;
+  case SLOG_ERROR:
+    printf("error");
     engine->error_count++;
-
-    printf("[ENGINE::ERROR] ");
-    vprintf(record->fmt, record->args);
-    printf("\n");
-  }
-  if (record->level == SLOG_FATAL) {
-    printf("[ENGINE::FATAL] ");
-    vprintf(record->fmt, record->args);
-    printf("\n");
+    break;
+  case SLOG_FATAL:
+    printf("fatal");
+    engine->exit = true;
+    break;
   }
 
-  if (record->level == SLOG_FATAL) {
-    engine->fatal = true;
-  }
+  printf("] ");
+  vprintf(record->fmt, record->args);
+  printf("\n");
 }
 
 int main() {
   Engine engine = {0};
 
-  info("Running main.c...");
+  slog_set_handler(slog_engine_handler, .ctx = &engine);
+  slog_set_level(SLOG_INFO);
 
-  Slog_Handler *save = slog_get_handler();
-  {
-    slog_set_handler(engine_handler, .ctx = &engine);
-    error("Add 1 error...");
-    fatal("will set fatal flag");
+  debug("This debug message will not print...");
+
+  info("Starting engine!");
+
+  while (!engine.exit) {
+    warning("That memory looks a bit corrupt...");
+    error("Shoot, it really was!");
+    fatal("Welp, I can't do anything anymore, exiting!");
   }
-  slog_set_handler(save);
 
-  debug("engine.error_count = %d (should be 1).", engine.error_count);
-  debug("engine.fatal = %s (should be true).", engine.fatal ? "true" : "false");
+  return 0;
 }
